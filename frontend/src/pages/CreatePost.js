@@ -1,127 +1,121 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+
 const CreatePost = () => {
   const [selectedFile, setSelectedFile] = useState(null);
-  const [preview, setPreview] = useState(null);
+  const [preview, setPreview] = useState('');
   const [caption, setCaption] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const fileInputRef = useRef(null);
   const navigate = useNavigate();
 
-  const handleFileSelect = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.type.startsWith('image/')) {
-        setSelectedFile(file);
-        setError('');
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setPreview(reader.result);
-        };
-        reader.readAsDataURL(file);
-      } else {
-        setError('Please select an image file');
-      }
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  const selectImage = (file) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Choose an image file (JPEG, PNG, GIF, or WebP).');
+      return;
     }
+    if (file.size > MAX_IMAGE_SIZE) {
+      setError('This image is larger than 10 MB. Choose a smaller file.');
+      return;
+    }
+    setError('');
+    setSelectedFile(file);
+    setPreview(URL.createObjectURL(file));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     if (!selectedFile) {
-      setError('Please select an image');
+      setError('Choose an image before sharing your post.');
       return;
     }
 
+    setError('');
     setLoading(true);
-
     try {
       const formData = new FormData();
       formData.append('image', selectedFile);
-      formData.append('caption', caption);
-      
-      await axios.post('http://localhost:5000/api/posts', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data'
-        }
-      });
-      
+      formData.append('caption', caption.trim());
+      await axios.post('/api/posts', formData);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to create post');
+      setError(err.response?.data?.error || 'Your post could not be shared. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
+  const clearImage = () => {
+    setSelectedFile(null);
+    setPreview('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   return (
-    <div className="create-post-page">
-      <div className="create-post-container-main">
-        <h1 className="create-post-title">Create new post</h1>
+    <main className="create-post-page">
+      <section className="create-post-container-main" aria-labelledby="create-post-title">
+        <h1 className="create-post-title" id="create-post-title">Create a post <span>Share a moment with your community</span></h1>
         <div className="create-post-content">
-          <div className="create-post-upload-area">
+          <div
+            className={`create-post-upload-area ${preview ? 'has-preview' : ''}`}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => { event.preventDefault(); selectImage(event.dataTransfer.files[0]); }}
+          >
             {preview ? (
               <div className="preview-container">
-                <img src={preview} alt="Preview" className="preview-image" />
-                <button
-                  type="button"
-                  className="change-media-btn"
-                  onClick={() => {
-                    setSelectedFile(null);
-                    setPreview(null);
-                    if (fileInputRef.current) fileInputRef.current.value = '';
-                  }}
-                >
-                  Change
-                </button>
+                <img src={preview} alt="Selected post preview" className="preview-image" />
+                <button type="button" className="change-media-btn" onClick={clearImage}>Choose another</button>
               </div>
             ) : (
               <div className="upload-placeholder">
-                <svg aria-label="Icon to represent media such as images or videos" fill="#262626" viewBox="0 0 24 24" width="96" height="96">
-                  <path d="M0 0h24v24H0z" fill="none"></path>
-                  <path d="M2 12v3.45c0 2.849.698 4.005 1.606 4.944.94.909 2.098 1.608 4.946 1.608h6.896c2.848 0 4.006-.7 4.946-1.608C21.302 19.455 22 18.3 22 15.45V8.552c0-2.849-.698-4.006-1.606-4.945C19.454 2.7 18.296 2 15.448 2H8.552c-2.848 0-4.006.699-4.946 1.607C2.698 4.547 2 5.703 2 8.552z" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
-                  <line fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" x1="6.545" x2="17.455" y1="12.001" y2="12.001"></line>
-                  <line fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" x1="12.003" x2="12.003" y1="6.545" y2="17.455"></line>
-                </svg>
-                <p>Drag photos and videos here</p>
+                <span className="upload-icon" aria-hidden="true">↥</span>
+                <p>Drop your photo here</p>
+                <span className="upload-hint">or choose a file from your device</span>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*,video/*"
-                  onChange={handleFileSelect}
+                  accept="image/jpeg,image/png,image/gif,image/webp,image/*"
+                  onChange={(event) => selectImage(event.target.files[0])}
                   className="file-input"
                   id="file-input"
                 />
-                <label htmlFor="file-input" className="select-file-btn">
-                  Select from computer
-                </label>
+                <label htmlFor="file-input" className="select-file-btn">Choose photo</label>
+                <span className="upload-hint">JPEG, PNG, GIF or WebP · up to 10 MB</span>
               </div>
             )}
           </div>
           <div className="create-post-form-section">
+            <div className="creator-note"><span className="creator-avatar" aria-hidden="true">✦</span><div><strong>Your story, your way</strong><span>Add a caption to give your photo a little context.</span></div></div>
             <form onSubmit={handleSubmit} className="create-post-form">
-              <div className="form-group-caption">
-                <textarea
-                  value={caption}
-                  onChange={(e) => setCaption(e.target.value)}
-                  placeholder="Write a caption..."
-                  className="caption-input"
-                  rows="10"
-                />
-              </div>
-              {error && <div className="error-message">{error}</div>}
+              <label className="caption-label" htmlFor="post-caption">Caption</label>
+              <textarea
+                id="post-caption"
+                value={caption}
+                onChange={(event) => setCaption(event.target.value.slice(0, 500))}
+                placeholder="What would you like to share?"
+                className="caption-input"
+                maxLength={500}
+                rows={8}
+              />
+              <span className="caption-count">{caption.length}/500</span>
+              {error && <div className="error-message" role="alert">{error}</div>}
               <button type="submit" className="share-button" disabled={loading || !selectedFile}>
-                {loading ? 'Sharing...' : 'Share'}
+                {loading ? 'Sharing your moment…' : 'Share post'}
               </button>
             </form>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 };
 

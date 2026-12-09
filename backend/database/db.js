@@ -62,8 +62,15 @@ function initDatabase() {
     )
   `);
 
+  // These indexes keep feed lookups and comment counts responsive as the app grows.
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_posts_user_created ON posts(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_follows_follower ON follows(follower_id, following_id);
+    CREATE INDEX IF NOT EXISTS idx_likes_post ON likes(post_id);
+    CREATE INDEX IF NOT EXISTS idx_comments_post_created ON comments(post_id, created_at DESC);
+  `);
+
   console.log('Database initialized successfully');
 }
 
 module.exports = { db, initDatabase };
-

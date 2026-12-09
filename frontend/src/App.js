@@ -11,6 +11,7 @@ import PostDetail from './pages/PostDetail';
 import Explore from './pages/Explore';
 import Search from './pages/Search';
 import './App.css';
+import './Upgrade.css';
 
 function App() {
   return (
@@ -76,4 +77,3 @@ function App() {
 }
 
 export default App;
-

@@ -1,51 +1,75 @@
-# Quick Setup Guide
+# Mini Instagram
 
-## Step 1: Backend Setup
+A lightweight, full-stack photo-sharing app built with React, Express, and SQLite. Create an account, share photos, follow people, and keep up with your community.
 
-1. Open a terminal and navigate to the backend folder:
+## Highlights
+
+- Responsive photo feed with instant like feedback
+- Explore, search, profiles, follows, and post comments
+- Drag-and-drop photo sharing with a live preview and upload validation
+- JWT-based authentication and a local SQLite database
+- Responsive navigation, accessible controls, and a system-aware dark theme
+
+## Requirements
+
+- Node.js 16 or newer and npm
+- A modern browser
+
+## Run locally
+
+Open two terminals from the project root.
+
+### 1. Start the API
+
 ```bash
 cd backend
-```
-
-2. Install dependencies:
-```bash
 npm install
 ```
 
-3. Create a `.env` file in the `backend` folder (copy from `env.example`):
-```
-Or manually create `.env` with:
-```
+Create `backend/.env` (copy `env.example`) and set a unique secret:
+
+```env
 PORT=5000
-JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
+JWT_SECRET=replace-this-with-a-long-random-secret
 ```
 
-4. Start the backend server:
+Then start the API:
+
 ```bash
 npm start
 ```
 
-The backend will run on `http://localhost:5000` and the database will be automatically created.
+The API listens on `http://localhost:5000`. SQLite creates its database automatically; uploaded images are stored in `backend/uploads`.
 
-## Step 2: Frontend Setup
+### 2. Start the React app
 
-1. Open a **new terminal** (keep the backend running) and navigate to the frontend folder:
+In a second terminal:
+
 ```bash
 cd frontend
-```
-
-2. Install dependencies:
-```bash
 npm install
-```
-
-3. Start the React app:
-```bash
 npm start
 ```
 
-The frontend will automatically open at `http://localhost:3000`
+Open `http://localhost:3000`. The development server proxies API requests to port 5000.
 
-## Step 3: Use the Application
+## Optional configuration
 
-ENJOY!!!
+- `PORT` changes the backend listening port.
+- `JWT_SECRET` should be a long, random value and must be kept private.
+- `REACT_APP_API_ORIGIN` sets the origin used to display uploaded images when the API is hosted somewhere other than `http://localhost:5000`.
+
+## Useful commands
+
+| Directory | Command | Purpose |
+| --- | --- | --- |
+| `backend` | `npm start` | Start the API server |
+| `backend` | `npm run dev` | Start the API with automatic restarts |
+| `backend` | `npm run seed` | Load sample data |
+| `frontend` | `npm start` | Run the React development server |
+| `frontend` | `npm run build` | Create a production build |
+| `frontend` | `npm test` | Run frontend tests |
+
+## Notes
+
+This project is intended for local development and learning. Before deploying publicly, configure production-grade secret management, CORS allowlists, persistent media storage, HTTPS, and appropriate upload/content moderation controls.

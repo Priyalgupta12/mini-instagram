@@ -1,146 +1,143 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+
+const API_ORIGIN = process.env.REACT_APP_API_ORIGIN || 'http://localhost:5000';
 
 const HomeFeed = () => {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [activeLikes, setActiveLikes] = useState([]);
 
-  useEffect(() => {
-    fetchFeed();
-  }, []);
-
-  const fetchFeed = async () => {
+  const fetchFeed = useCallback(async () => {
+    setError('');
+    setLoading(true);
     try {
-      const response = await axios.get('http://localhost:5000/api/feed');
-      setPosts(response.data.posts);
+      const response = await axios.get('/api/feed');
+      setPosts(response.data.posts || []);
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to load feed');
+      setError(err.response?.data?.error || 'We could not load your feed. Please try again.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleLike = async (postId, isLiked) => {
+  useEffect(() => {
+    fetchFeed();
+  }, [fetchFeed]);
+
+  const handleLike = async (postId, wasLiked) => {
+    if (activeLikes.includes(postId)) return;
+
+    setActiveLikes((current) => [...current, postId]);
+    setPosts((current) => current.map((post) => (
+      post.id === postId
+        ? { ...post, isLiked: !wasLiked, likesCount: Math.max(0, post.likesCount + (wasLiked ? -1 : 1)) }
+        : post
+    )));
+
     try {
-      if (isLiked) {
-        await axios.post(`http://localhost:5000/api/posts/${postId}/unlike`);
-      } else {
-        await axios.post(`http://localhost:5000/api/posts/${postId}/like`);
-      }
-      fetchFeed();
+      await axios.post(`/api/posts/${postId}/${wasLiked ? 'unlike' : 'like'}`);
     } catch (err) {
-      console.error('Like/unlike error:', err);
+      setPosts((current) => current.map((post) => (
+        post.id === postId
+          ? { ...post, isLiked: wasLiked, likesCount: Math.max(0, post.likesCount + (wasLiked ? 1 : -1)) }
+          : post
+      )));
+    } finally {
+      setActiveLikes((current) => current.filter((id) => id !== postId));
     }
   };
 
   const formatTime = (dateString) => {
     const date = new Date(dateString);
-    const now = new Date();
-    const diff = now - date;
-    const seconds = Math.floor(diff / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-    const days = Math.floor(hours / 24);
-
-    if (days > 0) return `${days}d`;
-    if (hours > 0) return `${hours}h`;
-    if (minutes > 0) return `${minutes}m`;
-    return 'just now';
+    if (Number.isNaN(date.getTime())) return '';
+    const elapsed = Math.max(0, Date.now() - date.getTime());
+    if (elapsed < 60_000) return 'Just now';
+    if (elapsed < 3_600_000) return `${Math.floor(elapsed / 60_000)}m ago`;
+    if (elapsed < 86_400_000) return `${Math.floor(elapsed / 3_600_000)}h ago`;
+    return `${Math.floor(elapsed / 86_400_000)}d ago`;
   };
 
+  const imageUrl = (url) => (url?.startsWith('/') ? `${API_ORIGIN}${url}` : url);
+
   if (loading) {
-    return <div className="loading">Loading feed...</div>;
+    return <div className="feed-message" role="status"><span className="loading-spinner" />Loading your feed…</div>;
   }
 
   if (error) {
-    return <div className="error-message">{error}</div>;
-  }
-
-  if (posts.length === 0) {
     return (
-      <div className="empty-state">
-        <h2>No posts yet</h2>
-        <p>Follow some users to see their posts in your feed!</p>
+      <div className="feed-message feed-error" role="alert">
+        <h2>Something went wrong</h2>
+        <p>{error}</p>
+        <button type="button" className="feed-retry" onClick={fetchFeed}>Try again</button>
       </div>
     );
   }
 
+  if (posts.length === 0) {
+    return (
+      <section className="feed-message feed-empty">
+        <span className="empty-state-icon" aria-hidden="true">✦</span>
+        <p className="eyebrow">A little quiet here</p>
+        <h2>Your feed is waiting for its first moment.</h2>
+        <p>Share a photo or find people to follow and the good stuff will show up here.</p>
+        <Link className="feed-retry" to="/create-post">Create a post</Link>
+      </section>
+    );
+  }
+
   return (
-    <div>
+    <section className="feed-list" aria-label="Your feed">
+      <header className="feed-heading">
+        <div><p className="eyebrow">Your daily dose of inspiration</p><h1>Home</h1></div>
+        <Link className="feed-new-post" to="/create-post" aria-label="Create a post">＋ <span>New post</span></Link>
+      </header>
       {posts.map((post) => (
-        <div key={post.id} className="card">
-          <div className="card-header">
-            <div className="card-header-avatar">
-              {post.username ? post.username.charAt(0).toUpperCase() : '?'}
-            </div>
-            <Link
-              to={`/profile/${post.user_id}`}
-              style={{ textDecoration: 'none', color: 'inherit' }}
-            >
-              <h3>{post.username}</h3>
+        <article key={post.id} className="card feed-card">
+          <header className="card-header">
+            <Link className="feed-author" to={`/profile/${post.user_id}`}>
+              <span className="card-header-avatar" aria-hidden="true">{post.username?.charAt(0).toUpperCase() || '?'}</span>
+              <span><strong>{post.username || 'Instagrammer'}</strong><small>Shared a moment</small></span>
             </Link>
-          </div>
-          <img 
-            src={post.image_url?.startsWith('/') ? `http://localhost:5000${post.image_url}` : post.image_url} 
-            alt={post.caption} 
-            className="card-image" 
-          />
+            <time className="feed-post-time" dateTime={post.created_at}>{formatTime(post.created_at)}</time>
+          </header>
+          <Link className="feed-image-link" to={`/post/${post.id}`} aria-label={`View post by ${post.username}`}>
+            <img src={imageUrl(post.image_url)} alt={post.caption || `Post by ${post.username}`} className="card-image" loading="lazy" />
+          </Link>
           <div className="card-content">
             <div className="card-actions">
               <button
+                type="button"
                 className={`card-action-button ${post.isLiked ? 'liked' : ''}`}
                 onClick={() => handleLike(post.id, post.isLiked)}
+                aria-label={post.isLiked ? 'Unlike post' : 'Like post'}
+                aria-pressed={Boolean(post.isLiked)}
+                disabled={activeLikes.includes(post.id)}
               >
-                {post.isLiked ? (
-                  <svg aria-label="Unlike" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M20.884 13.19c-1.351 2.48-4.001 5.12-8.379 7.67l-.503.3-.504-.3c-4.379-2.55-7.029-5.19-8.382-7.67-1.36-2.5-1.41-4.86-.514-6.67.887-1.79 2.647-2.91 4.601-3.01 1.651-.09 3.368.56 4.798 2.01 1.429-1.45 3.146-2.1 4.796-2.01 1.954.1 3.714 1.22 4.601 3.01.896 1.81.846 4.17-.514 6.67z"></path>
-                  </svg>
-                ) : (
-                  <svg aria-label="Like" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M16.792 3.904A4.989 4.989 0 0121.5 9.122c0 3.072-2.652 4.959-5.197 7.222-2.512 2.243-3.865 3.469-4.303 3.752-.477-.309-2.143-1.823-4.303-3.752C5.141 14.072 2.5 12.167 2.5 9.122a4.989 4.989 0 014.708-5.218 4.21 4.21 0 013.675 1.941c.84 1.175.98 1.763 1.12 1.763s.278-.588 1.11-1.766a4.17 4.17 0 013.679-1.938m0-2a6.04 6.04 0 00-4.797 2.127 6.052 6.052 0 00-4.787-2.127A6.985 6.985 0 00.5 9.122c0 3.61 2.55 5.827 5.015 7.97.283.246.569.494.853.747l1.027.918a44.998 44.998 0 003.518 3.018 2 2 0 002.174 0 45.263 45.263 0 003.626-3.115l.922-.824c.293-.26.59-.519.885-.774 2.334-2.025 4.98-4.32 4.98-7.94a6.985 6.985 0 00-6.708-7.218z"></path>
-                  </svg>
-                )}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" /></svg>
               </button>
-              <Link to={`/post/${post.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-                <button className="card-action-button">
-                  <svg aria-label="Comment" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M20.656 17.008a9.993 9.993 0 10-3.59 3.615L22 22l-1.344-4.992zM12 20a7.949 7.949 0 01-4.906-1.678l-.718-.7 4.914-.926a8 8 0 10-8.29-8.29l.926-4.914.7.718A8 8 0 1120 12a7.948 7.948 0 01-1.678 4.906l-.7.718.926 4.914-.926-4.914z"></path>
-                  </svg>
-                </button>
+              <Link to={`/post/${post.id}`} className="card-action-button" aria-label="View comments">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" /></svg>
               </Link>
             </div>
-            <div className="card-likes">{post.likesCount} likes</div>
-            <div className="card-caption">
-              <strong>{post.username}</strong>
-              {post.caption}
-            </div>
+            <p className="card-likes">{post.likesCount} {post.likesCount === 1 ? 'like' : 'likes'}</p>
+            {post.caption && <p className="card-caption"><strong>{post.username}</strong> {post.caption}</p>}
             {post.commentsCount > 0 && (
               <div className="comments-section">
-                {post.recentComments.map((comment) => (
-                  <div key={comment.id} className="comment">
-                    <strong>{comment.username}</strong>
-                    {comment.comment}
-                  </div>
+                {post.commentsCount > 2 && <Link to={`/post/${post.id}`} className="view-comments">View all {post.commentsCount} comments</Link>}
+                {(post.recentComments || []).map((comment) => (
+                  <p key={comment.id} className="comment"><strong>{comment.username}</strong> {comment.comment}</p>
                 ))}
-                {post.commentsCount > 2 && (
-                  <Link
-                    to={`/post/${post.id}`}
-                    className="view-comments"
-                  >
-                    View all {post.commentsCount} comments
-                  </Link>
-                )}
               </div>
             )}
-            <div className="card-time">{formatTime(post.created_at)}</div>
+            <Link to={`/post/${post.id}`} className="feed-comment-link">Add a comment…</Link>
           </div>
-        </div>
+        </article>
       ))}
-    </div>
+    </section>
   );
 };
 
 export default HomeFeed;
-
