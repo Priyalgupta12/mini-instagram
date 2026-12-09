@@ -1,8 +1,10 @@
 node_modules/
+.venv/
+__pycache__/
+*.py[cod]
 .env
 *.db
 *.db-journal
 .DS_Store
 uploads/*
 !uploads/.gitkeep
-
