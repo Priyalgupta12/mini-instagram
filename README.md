@@ -1,6 +1,6 @@
 # Mini Instagram
 
-A lightweight, full-stack photo-sharing app built with React, Express, and SQLite. Create an account, share photos, follow people, and keep up with your community.
+A lightweight, full-stack photo-sharing app built with React, Express, SQLite, and Python utilities.
 
 ## Highlights
 
@@ -8,11 +8,14 @@ A lightweight, full-stack photo-sharing app built with React, Express, and SQLit
 - Explore, search, profiles, follows, and post comments
 - Drag-and-drop photo sharing with a live preview and upload validation
 - JWT-based authentication and a local SQLite database
+- Python database seeding and image optimization utilities
 - Responsive navigation, accessible controls, and a system-aware dark theme
 
 ## Requirements
 
 - Node.js 16 or newer and npm
+- Python 3.9 or newer
+- Pillow for image optimization
 - A modern browser
 
 ## Run locally
@@ -24,6 +27,7 @@ Open two terminals from the project root.
 ```bash
 cd backend
 npm install
+python3 -m pip install -r requirements.txt
 ```
 
 Create `backend/.env` (copy `env.example`) and set a unique secret:
@@ -53,6 +57,29 @@ npm start
 
 Open `http://localhost:3000`. The development server proxies API requests to port 5000.
 
+## Python utilities
+
+Seed the SQLite database with Python:
+
+```bash
+cd backend
+npm run seed:python
+# or: python3 scripts/seed.py --posts-per-user 5
+```
+
+Optimize a photo into a centered 1080×1080 JPEG:
+
+```bash
+cd backend
+python3 scripts/optimize_images.py ./photo.jpg --output ./photo-optimized.jpg --width 1080 --height 1080 --quality 82
+```
+
+Optimize every JPEG, PNG, and WebP image in a directory:
+
+```bash
+python3 scripts/optimize_images.py ./uploads --output ./uploads/optimized --width 1080 --height 1080 --quality 82
+```
+
 ## Optional configuration
 
 - `PORT` changes the backend listening port.
@@ -65,10 +92,11 @@ Open `http://localhost:3000`. The development server proxies API requests to por
 | --- | --- | --- |
 | `backend` | `npm start` | Start the API server |
 | `backend` | `npm run dev` | Start the API with automatic restarts |
-| `backend` | `npm run seed` | Load sample data |
+| `backend` | `npm run seed` | Load sample data with Node.js |
+| `backend` | `npm run seed:python` | Load sample data with Python |
+| `backend` | `npm run images:optimize -- <source>` | Optimize image(s) with Python |
 | `frontend` | `npm start` | Run the React development server |
 | `frontend` | `npm run build` | Create a production build |
-| `frontend` | `npm test` | Run frontend tests |
 
 ## Notes
 
